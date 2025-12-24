@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="bs">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vaktija Prijepolje</title>
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;600;800&display=swap');
+        body { 
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background: #020617; /* Duboka crna/plava */
+            margin: 0;
+        }
+        .glass {
+            background: rgba(15, 23, 42, 0.6);
+            backdrop-filter: blur(15px);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+        .active-gradient {
+            background: linear-gradient(135deg, #059669 0%, #10b981 100%);
+            box-shadow: 0 10px 30px -10px rgba(16, 185, 129, 0.5);
+        }
+    </style>
+</head>
+<body>
+
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        function VaktijaApp() {
+            const [data, setData] = useState(null);
+            const [nextVakat, setNextVakat] = useState({ name: '', timeLeft: '', index: -1 });
+            const vakatNames = ["Zora", "Izlazak sunca", "Podne", "Ikindija", "Akšam", "Jacija"];
+            
+            // Ispravljen ID za Prijepolje
+            const cityId = 114; 
+
+            useEffect(() => {
+                const loadData = () => {
+                    fetch(`https://api.vaktija.ba/vaktija/v1/${cityId}`)
+                        .then(res => res.json())
+                        .then(resData => setData(resData))
+                        .catch(err => console.error("Greška pri učitavanju:", err));
+                };
+                loadData();
+            }, []);
+
+            useEffect(() => {
+                const timer = setInterval(() => {
+                    if (data) calculateTime(data.vakat);
+                }, 1000);
+                return () => clearInterval(timer);
+            }, [data]);
+
+            const calculateTime = (vremena) => {
+                const now = new Date();
+                const currentSec = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
+                
+                let found = false;
+                for (let i = 0; i < vremena.length; i++) {
+                    const [h, m] = vremena[i].split(':').map(Number);
+                    const vakatSec = h * 3600 + m * 60;
+
+                    if (vakatSec > currentSec) {
+                        const diff = vakatSec - currentSec;
+                        setNextVakat({
+                            name: vakatNames[i],
+                            timeLeft: formatTime(diff),
+                            index: i
+                        });
+                        found = true;
+                        break;
+                    }
+                }
+                if (!found) {
+                    setNextVakat({ name: "Zora (sutra)", timeLeft: "--:--:--", index: 0 });
+                }
+            };
+
+            const formatTime = (s) => {
+                const h = Math.floor(s / 3600);
+                const m = Math.floor((s % 3600) / 60);
+                const sec = s % 60;
+                return `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}:${sec.toString().padStart(2, '0')}`;
+            };
+
+            if (!data) return <div className="text-white text-center mt-20">Učitavanje podataka za Prijepolje...</div>;
+
+            return (
+                <div className="min-h-screen text-slate-100 p-4 sm:p-8">
+                    <div className="max-w-md mx-auto">
+                        
+                        {/* Header */}
+                        <div className="flex justify-between items-center mb-10 pt-4">
+                            <div>
+                                <h1 className="text-4xl font-extrabold tracking-tight text-white uppercase">{data.lokacija}</h1>
+                                <p className="text-emerald-400 font-medium tracking-wide">{data.datum[0]}</p>
+                            </div>
+                            <div className="h-12 w-12 glass rounded-2xl flex items-center justify-center border border-white/10">
+                                <i className="fa-solid fa-mosque text-emerald-500 text-xl"></i>
+                            </div>
+                        </div>
+
+                        {/* Glavni tajmer */}
+                        <div className="glass rounded-[2rem] p-8 text-center mb-8 border border-white/5 shadow-2xl relative overflow-hidden">
+                            <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-emerald-500 to-transparent opacity-50"></div>
+                            <p className="text-slate-400 uppercase tracking-[0.2em] text-[10px] font-bold mb-3">Sljedeći namaz: {nextVakat.name}</p>
+                            <div className="text-6xl font-black text-white tracking-tighter tabular-nums underline-offset-8 decoration-emerald-500/30">
+                                {nextVakat.timeLeft}
+                            </div>
+                        </div>
+
+                        {/* Lista vaktova */}
+                        <div className="space-y-3">
+                            {data.vakat.map((vrijeme, i) => {
+                                const active = nextVakat.index === i;
+                                return (
+                                    <div key={i} className={`flex justify-between items-center px-6 py-5 rounded-2xl transition-all duration-500 ${
+                                        active ? 'active-gradient scale-[1.03] z-10' : 'glass opacity-80'
+                                    }`}>
+                                        <div className="flex items-center gap-4">
+                                            <span className={`text-base font-bold ${active ? 'text-white' : 'text-slate-400'}`}>
+                                                {vakatNames[i]}
+                                            </span>
+                                        </div>
+                                        <span className={`text-xl font-bold tracking-tight ${active ? 'text-white' : 'text-white'}`}>
+                                            {vrijeme}
+                                        </span>
+                                    </div>
+                                );
+                            })}
+                        </div>
+
+                        <footer className="text-center mt-12 text-slate-600 text-xs font-medium tracking-widest uppercase">
+                            Službena vaktija IS • Prijepolje
+                        </footer>
+                    </div>
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<VaktijaApp />);
+    </script>
+</body>
+</html>
